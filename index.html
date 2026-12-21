@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blindfold Bash</title>
+<meta name="claude:search" content="A hide and seek game where you draw the characters, the blindfold and the maps, then a blindfolded seeker hunts the others. Play with bots using a joystick or keyboard. Also known as blind man’s buff.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;font-family:Fredoka,system-ui,sans-serif}
+html,body{height:100%}
+body{background:#2b1b4d;color:#fff8e7;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:auto;-webkit-user-select:none;user-select:none}
+#app{max-width:680px;margin:auto;padding:14px;text-align:center}
+h1{font-size:clamp(44px,12vw,76px);line-height:.95;color:#ffd23f;text-shadow:0 6px 0 #e8385a;margin:28px 0 18px}
+h2{color:#ffd23f;margin:4px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center;margin:9px 0}
+button,input[type=text]{font-size:16px;font-weight:600;border:0;border-radius:14px;padding:10px 14px}
+button{background:#4b3282;color:#fff8e7;box-shadow:0 4px 0 #170d2e;cursor:pointer}
+button:active{translate:0 3px;box-shadow:0 1px 0 #170d2e}
+button.on{background:#ffd23f;color:#2b1b4d}
+button.go{background:#e8385a;font-size:21px;padding:13px 30px}
+input[type=text]{background:#fff8e7;color:#2b1b4d;text-align:center}
+.pad{display:block;width:100%;background:#fff;border-radius:18px;touch-action:none;margin:auto;border:4px solid #ffd23f}
+.sw{width:30px;height:30px;padding:0;border-radius:50%}
+.sw.on{outline:3px solid #fff}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;background:#150c29}
+.hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top);padding:10px;display:flex;justify-content:space-between;pointer-events:none;font-weight:700;font-size:18px;text-shadow:0 2px 3px #000;z-index:2}
+.pop{position:fixed;inset:0;background:#170d2ecc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;z-index:3}
+.big{font-size:clamp(30px,9vw,54px);font-weight:700;color:#ffd23f}
+body{background:radial-gradient(circle at 50% 0,#5a35a0,#21133f 70%) fixed}
+.card{background:#35215fdd;border:2px solid #6a4bb8;border-radius:22px;padding:12px;box-shadow:0 8px 0 #170d2e66}
+.ed{display:grid;gap:14px;align-items:start;margin:12px 0}
+@media(min-width:820px){.ed{grid-template-columns:minmax(0,1fr) 300px}}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools button{font-size:13px;padding:8px 2px}.tools b{display:block;font-size:24px}
+.steps{display:flex;gap:6px;margin-bottom:8px}.steps span{flex:1;border-top:6px solid #5b3fa0;border-radius:4px;padding-top:3px;opacity:.6}.steps .on{border-color:#ffd23f;opacity:1}
+input[type=range]{flex:1;accent-color:#ffd23f}input[type=color]{width:44px;height:36px;border:0;background:none}
+#dot{display:inline-block;border-radius:50%}
+#msg{color:#ffd23f;font-weight:700;min-height:22px}
+body{background:radial-gradient(#ffffff12 2px,transparent 3px) 0 0/34px 34px,radial-gradient(circle at 50% 0,#6d42bd,#21133f 72%) fixed}
+h1{font-size:clamp(52px,15vw,96px);transform:rotate(-3deg);text-shadow:0 5px 0 #e8385a,0 11px 0 #170d2e}
+.face{font-size:64px;position:relative;width:max-content;margin:14px auto -8px}.face::after{content:'';position:absolute;left:-28px;right:-28px;top:34%;height:19px;background:#e8385a;border-radius:4px;box-shadow:0 3px 0 #9c1f3b;transform:rotate(-7deg)}
+button{border:2px solid #ffffff2b;background:linear-gradient(#6445a8,#48307f);transition:filter .15s,translate .08s}button:hover{filter:brightness(1.18)}button:focus-visible{outline:3px solid #fff}
+button.on{background:linear-gradient(#ffe36b,#ffbd2e);border-color:#fff}
+button.go{background:linear-gradient(#ff5d78,#d92c50);border-color:#ffb3c0;box-shadow:0 6px 0 #7d1730;min-width:130px}
+.sw,.sw.on{background-image:none}.sw.on{scale:1.2}
+.card h2{font-size:19px}
+.pad{box-shadow:0 10px 0 #170d2e88,0 0 0 6px #ffffff1a;cursor:crosshair}
+.foot{position:sticky;bottom:0;background:#21133fee;border-radius:20px;padding:10px 6px 14px;z-index:1}
+[data-m] img{width:96px;border-radius:8px;display:block;margin:0 auto 4px}
+.shelf{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:250px;overflow:auto;padding:4px}
+.shelf div{display:flex;flex-direction:column;gap:6px}
+.wheel{position:relative;overflow:hidden;padding:18px 0;margin-top:14px;background:#170d2e;border-block:5px solid #ffd23f;border-radius:20px}
+.wheel::after{content:'▼';position:absolute;top:-4px;left:50%;translate:-50%;color:#e8385a;font-size:30px}
+.strip{display:flex;gap:12px;margin-left:50%;width:max-content;transition:transform 4s cubic-bezier(.12,.7,.12,1)}
+.tile{width:130px;height:145px;flex:none;background:#fff8e7;color:#2b1b4d;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden}
+.tile img{max-width:112px;max-height:100px}
+.tile.winner{background:#ffd23f;outline:5px solid #e8385a;outline-offset:-5px;animation:in .4s}
+.conf{position:fixed;top:-12px;width:9px;height:15px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{translate:0 105vh;rotate:720deg}}.shelf button{font-size:12px;padding:6px}
+.shelf img{max-width:88px;max-height:80px;background:#fff8e7;border-radius:8px}
+.reel{background:#fff8e7;color:#2b1b4d;border:6px solid #ffd23f;border-radius:26px;padding:26px;margin-top:14px;box-shadow:0 10px 0 #e8385a;animation:in .18s}
+.hud span{background:#170d2edd;border:2px solid #ffd23f;border-radius:30px;padding:6px 14px;text-shadow:none}
+.pop{background:#170d2ed9;backdrop-filter:blur(5px)}.pop .big{animation:in .4s;text-shadow:0 4px 0 #e8385a}
+@keyframes in{from{scale:.75}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),R=Math.random,pick=a=>a[R()*a.length|0];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const COL=['#222222','#ffffff','#e8385a','#ff8a2a','#ffd23f','#4cc96b','#2ea8ff','#7b4dff','#ff86c8','#8a5a36','#ffd3ac','#888888'];
+const PARTS=['body','legs','arms','eyes'];
+const cfg={n:4,me:true,diff:1,music:true};
+let chars=[],maps=[],ribbon=null,G=null;
+
+/* sound */
+let AC,beat=0;
+function tone(f,d=.1,type='square',v=.08,slide=0,at=0){if(!AC)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+const sfx={click:()=>tone(520,.06,'triangle',.1),tick:()=>tone(900,.04),catch:()=>tone(600,.3,'sawtooth',.12,90),win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,.25,'square',.08,0,i*.13)),lose:()=>[392,330,262,196].forEach((f,i)=>tone(f,.3,'triangle',.12,0,i*.18))};
+setInterval(()=>{if(!AC||!cfg.music)return;const m=[0,4,7,4,9,7,4,2,0,4,7,12,9,7,4,2],i=beat++%16,f=n=>262*2**(n/12);tone(f(m[i]),.18,'triangle',.045);if(i%4==0)tone(f([0,-3,-7,-5][i/4])/2,.6,'sine',.09)},230);
+document.addEventListener('pointerdown',e=>{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();if(e.target.closest('button'))sfx.click()});
+
+let anim;
+function ui(html){clearInterval(anim);app.style.maxWidth='';app.innerHTML=html;scrollTo(0,0)}
+function on(id,f){$('#'+id).onclick=f}
+
+function menu(){
+ ui(`<div class="face">👀</div><h1>Blindfold<br>Bash</h1><p>Draw your crew, tie the ribbon, and don’t get caught.</p>
+ <div class="card" style="margin-top:16px"><h2>How many players?</h2><div class="row">${[2,3,4,5,6,7,8,9,10].map(n=>`<button data-n="${n}" class="${cfg.n==n?'on':''}">${n}</button>`).join('')}</div></div>
+ <div class="card" style="margin-top:14px"><h2>Bot difficulty</h2><div class="row">${['😊 Easy','😎 Medium','😈 Hard'].map((d,i)=>`<button data-d="${i}" class="${cfg.diff==i?'on':''}">${d}</button>`).join('')}</div></div>
+ <div class="row" style="margin-top:22px"><button class="go" id="start">Draw players</button>${maps.length?'<button class="go" id="quick">Play again</button>':''}</div>`);
+ app.querySelectorAll('[data-n],[data-d]').forEach(b=>b.onclick=()=>{b.dataset.n?cfg.n=+b.dataset.n:cfg.diff=+b.dataset.d;menu()});
+ on('start',()=>editChar(0));
+ if(maps.length)on('quick',()=>{chars.length<cfg.n?editChar(chars.length):draw()});
+}
+
+/* drawing tools shared by all editors */
+let tool='brush',color=COL[2],size=12,mirror=false,undo=[];
+const TOOLS=[['brush','🖌️','Brush'],['eraser','🧽','Eraser'],['bucket','🪣','Fill'],['line','📏','Line'],['rect','⬜','Box'],['circle','⭕','Circle']],shape=()=>['line','rect','circle'].includes(tool);
+function shell(title,step,head,w,h,max,sizes,foot,side=''){size=Math.min(size,sizes);undo=[];
+ ui(`<div class="steps">${['Players','Blindfold','Maps'].map((s,i)=>`<span class="${i==step?'on':''}">${s}</span>`).join('')}</div><h2>${title}</h2>${head}
+ <div class="ed"><div><canvas class="pad" id="pad" width="${w}" height="${h}" style="max-width:${max}px"></canvas></div>
+ <div class="card"><div class="tools">${TOOLS.map(([t,i,n])=>`<button data-t="${t}" class="${tool==t?'on':''}"><b>${i}</b>${n}</button>`).join('')}</div>
+ <div class="row"><input type="range" id="size" min="1" max="${sizes}" value="${size}" aria-label="size"><span style="width:44px"><span id="dot"></span></span></div>
+ <div class="row">${COL.map(c=>`<button class="sw ${c==color?'on':''}" data-c="${c}" style="background:${c}" aria-label="color ${c}"></button>`).join('')}<input type="color" id="own" value="${color}" aria-label="any color"></div>
+ <div class="row"><button id="undo">↩️ Undo</button><button id="clear">🗑️ Clear</button><button id="mir" class="${mirror?'on':''}">🦋 Mirror</button></div>${side}</div></div><p id="msg"></p><div class="row foot">${foot}</div>`);
+ app.style.maxWidth='980px'}
+function bindTools(wipe,show){
+ const dot=()=>{const d=$('#dot').style,s=Math.min(40,size+5)+'px';d.width=d.height=s;d.background=color};dot();
+ $('#size').oninput=e=>{size=+e.target.value;dot()};
+ const mark=()=>{app.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t==tool));app.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x.dataset.c==color));dot()};
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;mark()});
+ const col=c=>{color=c;if(tool=='eraser')tool='brush';mark()};
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>col(b.dataset.c));$('#own').oninput=e=>col(e.target.value);
+ on('mir',()=>{mirror=!mirror;$('#mir').classList.toggle('on',mirror)});
+ on('undo',()=>{const u=undo.pop();if(u){u();show()}});
+ return f=>on('clear',()=>{undo.push(f());wipe();show()})}
+function pointer(cv,save,apply,show){let st=null,last,back;const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-4)*cv.width/(r.width-8),(e.clientY-r.top-4)*cv.height/(r.height-8)]};
+ const both=(a,b,d)=>{apply(a,b,d);if(mirror)apply([cv.width-a[0],a[1]],[cv.width-b[0],b[1]],d)};
+ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);st=last=pos(e);back=save();undo.push(back);if(undo.length>25)undo.shift();both(st,st,true);show()};
+ cv.onpointermove=e=>{if(!st)return;const p=pos(e);if(shape()){back();both(st,p)}else if(tool!='bucket')both(last,p);last=p;show()};
+ cv.onpointerup=cv.onpointercancel=()=>st=null}
+function stroke(g,a,b,wid){g.strokeStyle=color;g.lineWidth=wid;g.lineCap=g.lineJoin='round';g.beginPath();
+ if(tool=='rect')g.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);else if(tool=='circle')g.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);else{g.moveTo(...a);g.lineTo(b[0]+.01,b[1])}g.stroke()}
+function flood(w,h,x,y,same,set){x|=0;y|=0;if(x<0||y<0||x>=w||y>=h)return;const seen=new Uint8Array(w*h),s=[y*w+x];seen[s[0]]=1;const hit=[];
+ while(s.length){const i=s.pop();hit.push(i);for(const j of[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&!seen[j]&&same(j,y*w+x)){seen[j]=1;s.push(j)}}hit.forEach(set)}
+function paint(cv,a,b,down,wid){const g=cv.getContext('2d',{willReadFrequently:true});
+ if(tool=='bucket'){if(!down)return;const im=g.getImageData(0,0,cv.width,cv.height),d=im.data,s=((b[1]|0)*cv.width+(b[0]|0))*4,o=[0,1,2,3].map(k=>d[s+k]),n=[1,3,5].map(k=>parseInt(color.substr(k,2),16));
+  flood(cv.width,cv.height,b[0],b[1],i=>o.every((v,k)=>Math.abs(d[i*4+k]-v)<100),i=>{d.set([...n,255],i*4);for(const j of[i-1,i+1,i-cv.width,i+cv.width]){const q=j*4,al=d[q+3]/255;if(al>0&&al<1){for(let k=0;k<3;k++)d[q+k]=d[q+k]*al+n[k]*(1-al);d[q+3]=255}}});g.putImageData(im,0,0);return}
+ g.globalCompositeOperation=tool=='eraser'?'destination-out':'source-over';stroke(g,a,b,wid);g.globalCompositeOperation='source-over'}
+const snap=cv=>{const g=cv.getContext('2d',{willReadFrequently:true}),d=g.getImageData(0,0,cv.width,cv.height);return()=>g.putImageData(d,0,0)};
+
+/* saved library */
+const load=(cv,src)=>new Promise(ok=>{const im=new Image();im.onload=()=>{const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.drawImage(im,0,0);ok()};im.src=src});
+function shelf(key,noun,make,use){const box=document.createElement('div');$('.ed .card').append(box);
+ const get=()=>{try{return JSON.parse(localStorage.getItem(key))||[]}catch(e){return[]}},say=t=>$('#msg').textContent=t;
+ const put=a=>{try{localStorage.setItem(key,JSON.stringify(a));return true}catch(e){say('Could not save: browser storage is full or blocked.')}};
+ (function list(){const a=get();
+  box.innerHTML=`<div class="row"><button class="save">💾 Save this ${noun}</button></div>${a.length?`<p>Tap a saved ${noun} to use it</p>`:''}<div class="shelf">${a.map((it,k)=>`<div><button data-u="${k}"><img src="${esc(it.img)}" alt=""><br>${esc(it.name)}</button><button data-x="${k}" aria-label="delete">✕</button></div>`).join('')}</div>`;
+  box.querySelector('.save').onclick=()=>{const it=make();if(!it)return say('Draw something first!');if(put([it,...get().filter(o=>o.name!=it.name)])){list();say('Saved: '+it.name)}};
+  box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>use(a[b.dataset.u]));
+  box.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(b.textContent=='✕')return b.textContent='Delete?';a.splice(b.dataset.x,1);put(a);list()})})()}
+
+/* characters */
+function newChar(i){const c={name:cfg.me&&!i?'You':'Player '+(i+1),l:{}};PARTS.forEach(p=>c.l[p]=mk(320,400));return c}
+const GUIDE={body:[[160,190,95,125]],legs:[[125,345,28,48],[195,345,28,48]],arms:[[45,225,35,60],[275,225,35,60]],eyes:[[125,140,28,32],[195,140,28,32]]};
+function editChar(i,part='body'){
+ chars[i]=chars[i]||newChar(i);const c=chars[i];
+ shell(`Draw player ${i+1} of ${cfg.n}${i?'':' (you)'}`,0,`<input type="text" id="nm" maxlength="14" value="${esc(c.name)}" aria-label="name"><div class="row">${PARTS.map((p,k)=>`<button data-p="${p}" class="${p==part?'on':''}">${['🟣 Body','🦵 Legs','💪 Arms','👀 Eyes'][k]}</button>`).join('')}</div>`,320,400,360,60,'<button id="back">Back</button><button class="go" id="next">Next</button>','<p>Walking preview</p><canvas id="prev2" width="160" height="150"></canvas>');
+ const pad=$('#pad'),g=pad.getContext('2d'),L=c.l[part];
+ const show=()=>{g.clearRect(0,0,320,400);g.setLineDash([8,8]);g.strokeStyle='#9a86cc';g.lineWidth=3;for(const[a,b,r,s]of GUIDE[part]){g.beginPath();g.ellipse(a,b,r,s,0,0,7);g.stroke()}PARTS.forEach(p=>{g.globalAlpha=p==part?1:.4;g.drawImage(c.l[p],0,0)});g.globalAlpha=1};show();
+ bindTools(()=>L.getContext('2d').clearRect(0,0,320,400),show)(()=>snap(L));
+ pointer(pad,()=>snap(L),(a,b,d)=>paint(L,a,b,d,size),show);
+ shelf('bb_players','player',()=>{if(!PARTS.some(p=>bounds(c.l[p])))return;const t=mk(80,100),x=t.getContext('2d');PARTS.forEach(p=>x.drawImage(c.l[p],0,0,80,100));return{name:c.name,img:t.toDataURL(),l:PARTS.map(p=>c.l[p].toDataURL())}},
+  it=>Promise.all(PARTS.map((p,k)=>load(c.l[p],it.l[k]))).then(()=>{c.name=it.name;editChar(i,part)}));
+ let walk=0;const pv=$('#prev2').getContext('2d');anim=setInterval(()=>{pv.setTransform(1,0,0,1,0,0);pv.clearRect(0,0,160,150);pv.setTransform(1.8,0,0,1.8,0,0);hero(pv,{c,walk:walk+=.6,moving:1},44,52)},50);
+ $('#nm').oninput=e=>c.name=e.target.value||'Player '+(i+1);
+ app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>editChar(i,b.dataset.p));
+ on('back',()=>i?editChar(i-1):menu());
+ on('next',()=>{if(!PARTS.some(p=>bounds(c.l[p])))return $('#msg').textContent='Draw your player first!';i+1<cfg.n?editChar(i+1):editRibbon()});
+}
+function bounds(cv){const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let a=999,b=999,c=-1,e=-1;for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)if(d[(y*cv.width+x)*4+3]>40){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);e=Math.max(e,y)}return c<0?null:[a,b,c-a+1,e-b+1]}
+function editRibbon(){
+ ribbon=ribbon||mk(400,128);
+ shell('Draw the blindfold ribbon',1,'<p>The seeker wears it over their eyes. Draw it wide.</p>',400,128,600,60,'<button id="back">Back</button><button class="go" id="next">Draw maps</button>');
+ const pad=$('#pad'),g=pad.getContext('2d'),show=()=>{g.clearRect(0,0,400,128);g.drawImage(ribbon,0,0)};show();
+ bindTools(()=>ribbon.getContext('2d').clearRect(0,0,400,128),show)(()=>snap(ribbon));
+ pointer(pad,()=>snap(ribbon),(a,b,d)=>paint(ribbon,a,b,d,size),show);
+ on('back',()=>editChar(cfg.n-1));
+ shelf('bb_ribbons','ribbon',()=>bounds(ribbon)&&{name:'Ribbon '+Date.now().toString(36).slice(-3),img:ribbon.toDataURL()},it=>load(ribbon,it.img).then(editRibbon));
+ on('next',()=>{if(!bounds(ribbon))return $('#msg').textContent='Draw the ribbon first!';color=DEF[kind]||COL[4];editMap(0)});
+}
+
+/* maps: grid of cells, type 0 floor, 1 wall, 2 water, 3 bush */
+const W=120,H=80,S=24,DEF=[null,'#8a5a36','#2ea8ff','#2f9e52'];
+let kind=1;
+const newMap=i=>({name:'Map '+(i+1),t:new Uint8Array(W*H),c:Array(W*H).fill('')});
+function mapImg(m,s){const cv=mk(W*s,H*s),g=cv.getContext('2d');g.fillStyle='#bfe38a';g.fillRect(0,0,W*s,H*s);
+ for(let i=0;i<W*H;i++){const x=i%W*s,y=(i/W|0)*s,t=m.t[i];if(!m.c[i]){if((i%W/4|0)+(i/W/4|0)&1){g.fillStyle='#b5dc7e';g.fillRect(x,y,s,s)}continue}
+  g.fillStyle=m.c[i];g.fillRect(x,y,s,s);if(t==1){g.fillStyle='#0005';g.fillRect(x,y+s*.75,s,s*.25)}if(t==3){g.fillStyle='#fff3';g.beginPath();g.arc(x+s/2,y+s/2,s/3,0,7);g.fill()}}return cv}
+function editMap(i){
+ maps[i]=maps[i]||newMap(i);const m=maps[i];
+ shell(`Draw map ${i+1} (up to 5)`,2,`<input type="text" id="nm" maxlength="18" value="${esc(m.name)}" aria-label="map name"><div class="row">This paint is: ${['🧱 Wall','💧 Water (slow)','🌿 Bush (hide)'].map((n,q)=>`<button data-k="${q+1}" class="${kind==q+1?'on':''}">${n}</button>`).join('')}</div>`,600,400,660,16,`${i<4?'<button id="more">+ Another map</button>':''}${maps.length>1?'<button id="del">Delete map</button>':''}<button id="prev">Back</button><button class="go" id="play">Play!</button>`,`<p>Your maps</p><div class="row">${maps.map((x,k)=>`<button data-m="${k}" class="${k==i?'on':''}"><img src="${mapImg(x,1).toDataURL()}" alt="">${esc(x.name)}</button>`).join('')}</div>`);
+ const pad=$('#pad'),g=pad.getContext('2d'),show=()=>g.drawImage(mapImg(m,5),0,0),mask=mk(W,H),q=mask.getContext('2d',{willReadFrequently:true});show();
+ const save=()=>{const t=m.t.slice(),c=m.c.slice();return()=>{m.t.set(t);m.c=c.slice()}};
+ bindTools(()=>{m.t.fill(0);m.c.fill('')},show)(save);
+ const set=j=>{const e=tool=='eraser';m.t[j]=e?0:kind;m.c[j]=e?'':color};
+ pointer(pad,save,(a,b,d)=>{if(tool=='bucket'){if(d)flood(W,H,b[0]/5,b[1]/5,(j,o)=>m.t[j]==m.t[o]&&m.c[j]==m.c[o],set);return}
+  q.clearRect(0,0,W,H);stroke(q,a.map(v=>v/5),b.map(v=>v/5),size);const px=q.getImageData(0,0,W,H).data;for(let j=0;j<W*H;j++)if(px[j*4+3]>90)set(j)},show);
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=+b.dataset.k;if(kind)color=DEF[kind];tool=tool=='eraser'?'brush':tool;editMap(i)});
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>editMap(+b.dataset.m));
+ $('#nm').onchange=e=>{m.name=e.target.value||'Map '+(i+1);editMap(i)};
+ on('prev',editRibbon);
+ shelf('bb_maps','map',()=>m.t.some(v=>v)||m.c.some(v=>v)?{name:m.name,img:mapImg(m,1).toDataURL(),t:m.t.join(''),c:m.c}:null,
+  it=>{m.name=it.name;m.t=Uint8Array.from(it.t,Number);m.c=it.c.slice();editMap(i)});
+ if(i<4)on('more',()=>editMap(maps.length<5?maps.length:i+1));
+ if(maps.length>1)on('del',()=>{maps.splice(i,1);editMap(0)});
+ on('play',draw);
+}
+
+/* raffle */
+function spin(title,items,done){const win=R()*items.length|0,N=40,END=34,row=[...Array(N)].map((_,k)=>k==END?items[win]:items[(k+win)%items.length]);
+ ui(`<h2 style="margin-top:16vh;font-size:30px">${title}</h2><div class="wheel"><div class="strip">${row.map(it=>`<div class="tile"><img src="${it.img}" alt=""><b>${esc(it.name)}</b></div>`).join('')}</div></div><div class="big" id="won" style="min-height:70px;margin-top:22px"></div>`);
+ const el=$('.strip');el.getBoundingClientRect();el.style.transform=`translateX(${-(END*142+65+R()*90-45)}px)`;
+ let last=0,stop=false;(function tick(){if(stop||!el.isConnected)return;const n=-new DOMMatrix(getComputedStyle(el).transform).m41/142|0;if(n!=last){last=n;sfx.tick()}requestAnimationFrame(tick)})();
+ setTimeout(()=>{stop=true;sfx.win();el.children[END].classList.add('winner');$('#won').textContent=items[win].name+'!';
+  for(let k=0;k<60;k++)app.insertAdjacentHTML('beforeend',`<i class="conf" style="left:${R()*100}%;background:${pick(COL.slice(2,9))};animation-delay:${R()*.5}s"></i>`);
+  setTimeout(()=>done(win),1900)},4200)}
+function thumb(p){const t=mk(80,100),x=t.getContext('2d');PARTS.forEach(k=>x.drawImage(p.l[k],0,0,80,100));return t.toDataURL()}
+function draw(){const players=chars.slice(0,cfg.n);spin('🗺️ Picking a map…',maps.map(m=>({name:m.name,img:mapImg(m,1).toDataURL()})),a=>
+ spin('🙈 Who wears the ribbon?',players.map(p=>({name:p.name,img:thumb(p)})),b=>start(maps[a],players,b)))}
+
+/* game */
+const cell=(x,y)=>(y/S|0)*W+(x/S|0),center=i=>[(i%W+.5)*S,((i/W|0)+.5)*S];
+const solid=(m,x,y)=>x<0||y<0||x>=W*S||y>=H*S||m.t[cell(x,y)]==1;
+const free=(m,x,y)=>![[-9,-9],[9,-9],[-9,9],[9,9]].some(([a,b])=>solid(m,x+a,y+b));
+function bfs(m,from){const d=new Int16Array(W*H).fill(-1),q=[from];d[from]=0;for(let h=0;h<q.length;h++){const i=q[h];for(const j of[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&d[j]<0&&m.t[j]!=1){d[j]=d[i]+1;q.push(j)}}return{d,q}}
+const keys={};
+onkeydown=e=>{if(G&&/Arrow/.test(e.code))e.preventDefault();keys[e.code]=1;if((e.ctrlKey||e.metaKey)&&e.code=='KeyZ')$('#undo')?.click()};onkeyup=e=>keys[e.code]=0;
+
+function start(m,players,si){
+ let area=[];const seen=new Uint8Array(W*H);
+ for(let i=0;i<W*H;i++)if(!seen[i]&&m.t[i]!=1){const q=bfs(m,i).q;q.forEach(j=>seen[j]=1);if(q.length>area.length)area=q}
+ if(area.length<20){editMap(maps.indexOf(m));return $('#msg').textContent='Too many walls on this map. Erase some!'}
+ const P=players.map((c,i)=>{const b=bounds(c.l.eyes)||[90,110,140,60];const[x,y]=center(pick(area));return{c,x,y,seek:i==si,me:cfg.me&&i==0,eye:b,dead:false,path:null,think:0,walk:0,goal:null}});
+ const s=P[si];for(const p of P)if(p!=s)for(let k=0;k<60&&Math.hypot(p.x-s.x,p.y-s.y)<600;k++)[p.x,p.y]=center(pick(area));
+ ui('');document.body.insertAdjacentHTML('beforeend','<canvas id="game"></canvas><div class="hud"><span id="time"></span><span id="left"></span></div>');
+ G={m,P,s,area,img:mapImg(m,S),time:180,wait:8,rip:[],joy:null,watch:0,over:false,last:performance.now(),hb:0};
+ const cv=$('#game');
+ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!P.some(p=>p.me&&!p.dead))G.watch++;else G.joy={x:e.clientX,y:e.clientY,dx:0,dy:0}};
+ cv.onpointermove=e=>{const j=G&&G.joy;if(!j)return;let x=e.clientX-j.x,y=e.clientY-j.y,l=Math.max(50,Math.hypot(x,y));j.dx=x/l;j.dy=y/l};
+ cv.onpointerup=cv.onpointercancel=()=>G&&(G.joy=null);
+ requestAnimationFrame(loop);
+}
+function move(p,dx,dy,dt){const v=(p.seek?[150,172,190][p.me?1:cfg.diff]:[140,158,172][p.me?1:cfg.diff])*(G.m.t[cell(p.x,p.y)]==2?.55:1);
+ const nx=p.x+dx*v*dt,ny=p.y+dy*v*dt;if(free(G.m,nx,p.y))p.x=nx;if(free(G.m,p.x,ny))p.y=ny;p.moving=dx||dy;if(p.moving)p.walk+=dt*12}
+function goTo(p,i){p.goal=i;p.path=bfs(G.m,i).d}
+function follow(p,dt){const d=p.path;if(!d)return false;const i=cell(p.x,p.y);let b=i;for(const j of[i-1,i+1,i-W,i+W])if(d[j]>=0&&(d[b]<0||d[j]<d[b]))b=j;
+ const[x,y]=center(b),l=Math.hypot(x-p.x,y-p.y);if(l<3&&b==p.goal)return false;move(p,(x-p.x)/(l||1),(y-p.y)/(l||1),dt);return true}
+const hidden=(p,d)=>G.m.t[cell(p.x,p.y)]==3&&d>50;
+function bot(p,dt){const s=G.s,D=cfg.diff;p.think-=dt;
+ if(p.seek){const see=[120,140,160][D];let best,bd=1e9;for(const h of G.P)if(!h.seek&&!h.dead){const d=Math.hypot(h.x-p.x,h.y-p.y);if(d<see&&d<bd&&!hidden(h,d)){best=h;bd=d}}
+  if(best){if(p.think<=0){goTo(p,cell(best.x,best.y));p.think=.15}}
+  else if(p.think<=0){const loud=G.P.filter(h=>!h.seek&&!h.dead&&h.moving&&Math.hypot(h.x-p.x,h.y-p.y)<[260,400,560][D]);
+   if(loud.length&&R()<[.3,.55,.8][D]){const h=pick(loud);goTo(p,cell(h.x,h.y));p.think=1}else if(!p.path){goTo(p,pick(G.area))}p.think=Math.max(p.think,.5)}
+  if(!follow(p,dt)){p.path=null;p.think=0}}
+ else{const d=Math.hypot(s.x-p.x,s.y-p.y),danger=G.wait>0||d<[220,310,400][D];
+  if(danger&&p.think<=0){const ds=bfs(G.m,cell(s.x,s.y)).d,dm=bfs(G.m,cell(p.x,p.y)).d;let best,bv=-1e9;
+   for(let k=0;k<[20,60,140][D];k++){const j=pick(G.area);if(ds[j]<0||dm[j]<0)continue;const v=Math.min(ds[j],60)-dm[j]*.7+(G.m.t[j]==3?8:0)-(ds[j]<dm[j]?30:0);if(v>bv){bv=v;best=j}}
+   if(best!=null)goTo(p,best);p.think=[1.4,.9,.5][D]}
+  if(!danger&&p.think<=0){if(R()<.25&&G.m.t[cell(p.x,p.y)]!=3)goTo(p,pick(G.area));p.think=2}
+  if(!follow(p,dt))p.moving=0}}
+function loop(now){if(!G)return;const g=G,dt=Math.min(.05,(now-g.last)/1000);g.last=now;
+ if(!g.over){if(g.wait>0)g.wait-=dt;else g.time-=dt;
+  for(const p of g.P)if(!p.dead){if(p.seek&&g.wait>0)continue;
+   if(p.me){let x=(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0),y=(keys.KeyS||keys.ArrowDown||0)-(keys.KeyW||keys.ArrowUp||0);if(g.joy){x=g.joy.dx;y=g.joy.dy}const l=Math.max(1,Math.hypot(x,y));move(p,x/l,y/l,dt)}else bot(p,dt);
+   if(!p.seek&&g.wait<=0&&Math.hypot(p.x-g.s.x,p.y-g.s.y)<28){p.dead=true;sfx.catch();if(p.me&&g.P.some(h=>!h.seek&&!h.dead))caught()}}
+  const me=g.P.find(p=>p.me);if(me&&!me.seek&&!me.dead&&(g.hb-=dt)<0){const d=Math.hypot(me.x-g.s.x,me.y-g.s.y);if(d<320){tone(70,.15,'sine',.25);g.hb=.25+d/500}}
+  const left=g.P.filter(p=>!p.seek&&!p.dead).length;$('#left').textContent=`Seeker: ${g.s.c.name} | Left: ${left}`;
+  const t=Math.ceil(g.time);$('#time').textContent=g.wait>0?`Hide! ${Math.ceil(g.wait)}`:`⏱ ${t/60|0}:${String(t%60).padStart(2,'0')}`;
+  if(!left||g.time<=0)end(!left)}
+ render(dt);requestAnimationFrame(loop)}
+function hero(x,p,X,Y){const w=48,h=60,l=p.c.l,sw=p.moving?Math.sin(p.walk)*3:0,ox=X-24,oy=Y-40+Math.abs(sw)/2;
+ x.fillStyle='#0004';x.beginPath();x.ellipse(X,Y+17,16,6,0,0,7);x.fill();
+ for(const[n,a,b]of[['legs',sw,-sw],['body',0,0],['arms',-sw,sw],['eyes',0,0]]){x.drawImage(l[n],0,0,160,400,ox,oy+a,w/2,h);x.drawImage(l[n],160,0,160,400,ox+24,oy+b,w/2,h)}
+ if(p.seek){const[a,b,c,d]=p.eye;x.drawImage(ribbon,ox+(a-36)*.15,oy+(b+d/2)*.15-6.6,(c+72)*.15,13.2)}
+ x.font='600 13px Fredoka';x.textAlign='center';x.lineWidth=3;x.strokeStyle='#000';x.fillStyle=p.me?'#ffd23f':'#fff';x.strokeText(p.c.name,X,oy-3);x.fillText(p.c.name,X,oy-3)}
+function render(dt){const cv=$('#game'),g=G,k=Math.min(devicePixelRatio,1.5),w=innerWidth,h=innerHeight;if(cv.width!=w*k|0||cv.height!=h*k|0){cv.width=w*k;cv.height=h*k}
+ const x=cv.getContext('2d'),z=Math.max(.65,Math.min(1.4,Math.min(w,h)/520));let me=g.P.find(p=>p.me&&!p.dead);const alive=g.P.filter(p=>!p.dead),f=me||alive[g.watch%alive.length];
+ const cx=f.x-w/z/2,cy=f.y-h/z/2,blind=me&&me.seek;
+ x.setTransform(k,0,0,k,0,0);x.fillStyle='#150c29';x.fillRect(0,0,w,h);x.scale(z,z);x.translate(-cx,-cy);x.drawImage(g.img,0,0);
+ if(!blind){x.strokeStyle='#e8385a88';x.lineWidth=3;x.beginPath();x.arc(g.s.x,g.s.y,140,0,7);x.stroke()}
+ alive.slice().sort((a,b)=>a.y-b.y).forEach(p=>{const d=Math.hypot(p.x-g.s.x,p.y-g.s.y);if(blind&&p!=me&&(d>140||hidden(p,d)))return;x.globalAlpha=g.m.t[cell(p.x,p.y)]==3?.55:1;hero(x,p,p.x,p.y);x.globalAlpha=1});
+ if(blind){const X=(me.x-cx)*z,Y=(me.y-cy)*z,v=g.wait>0?1:140*z,gr=x.createRadialGradient(X,Y,v*.65,X,Y,v);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#0c0618');x.setTransform(k,0,0,k,0,0);x.fillStyle=gr;x.fillRect(0,0,w,h);x.scale(z,z);x.translate(-cx,-cy)}
+ x.setTransform(k,0,0,k,0,0);if(g.joy){const j=g.joy;x.fillStyle='#fff3';x.beginPath();x.arc(j.x,j.y,55,0,7);x.fill();x.fillStyle='#ffd23fdd';x.beginPath();x.arc(j.x+j.dx*45,j.y+j.dy*45,25,0,7);x.fill()}}
+function pop(html){document.body.insertAdjacentHTML('beforeend',`<div class="pop">${html}</div>`)}
+function quit(){G=null;document.querySelectorAll('#game,.hud,.pop').forEach(e=>e.remove())}
+function caught(){G.joy=null;pop('<div class="big">You got caught!</div><button class="go" id="spec">Watch the others</button><button id="leave">Leave round</button><p>While watching, tap to switch player.</p>');
+ on('spec',()=>$('.pop').remove());on('leave',()=>{quit();menu()})}
+function end(seekerWon){G.over=true;G.joy=null;const me=G.P.find(p=>p.me),good=!me||(!!me.seek==seekerWon);good?sfx.win():sfx.lose();$('.pop')?.remove();
+ pop(`<div class="big">${seekerWon?esc(G.s.c.name)+' wins!':'Hiders win!'}</div><p>${seekerWon?'Everyone was caught.':'Time’s up.'}</p><button class="go" id="again">Next round</button><button id="home">Menu</button>`);
+ on('again',()=>{quit();draw()});on('home',()=>{quit();menu()})}
+menu();
+</script></body></html>
